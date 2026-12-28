@@ -1,0 +1,41 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07142e"><title>Ronda Vigilante Vanderlei</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="assets/icon-192.png"><style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(160deg,#07142e,#10295a);color:#fff8e7;min-height:100vh}header{padding:22px 18px 10px;text-align:center}h1{margin:0;color:#f5c542;font-size:30px}.sub{opacity:.9}main{padding:14px;max-width:720px;margin:auto}.card{background:#ffffff14;border:1px solid #f5c54266;border-radius:20px;padding:16px;margin:14px 0;box-shadow:0 10px 30px #0008}.clock{font-size:34px;font-weight:bold;text-align:center;color:#fff}.next{text-align:center;font-size:20px;color:#f5c542}button{width:100%;padding:18px;margin:8px 0;border:0;border-radius:16px;font-size:20px;font-weight:bold;background:#f5c542;color:#07142e}button.alt{background:#fff8e7}button.dark{background:#1b3a73;color:white;border:1px solid #f5c542}video,img.preview{width:100%;border-radius:16px;background:#000}textarea,input,select{width:100%;padding:14px;border-radius:12px;border:1px solid #f5c542;font-size:17px;margin:6px 0}.item{background:#0006;padding:12px;border-radius:14px;margin:10px 0}.small{font-size:14px;opacity:.9}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}footer{text-align:center;padding:20px;opacity:.85}
+</style></head><body>
+<header><h1>🛡️ Ronda Vigilante Vanderlei</h1><p class="sub">Exclusividade Vanderlei Apps • Versão Premium</p></header>
+<main>
+<section class="card"><div class="clock" id="clock">--:--:--</div><div class="next" id="next">Próxima ronda: registre a chegada</div>
+<button id="install" class="alt">📲 Instalar aplicativo</button></section>
+
+<section class="card"><h2>Registro do turno</h2>
+<label>Tipo</label><select id="type"><option>Chegada</option><option>Ronda</option><option>Ocorrência</option><option>Saída</option></select>
+<label>Local / observação</label><textarea id="note" placeholder="Ex.: portaria, rua principal, casas em obra..."></textarea>
+<button id="cameraBtn">📷 Abrir câmera</button>
+<video id="cam" autoplay playsinline muted style="display:none"></video>
+<div class="row"><button id="photoBtn" class="alt">📸 Tirar foto com data e hora</button><button id="videoBtn" class="alt">🎥 Gravar vídeo com data e hora</button></div>
+<button id="stopBtn" class="dark" style="display:none">⏹️ Parar vídeo</button>
+<div id="preview"></div>
+<button id="saveBtn">✅ Salvar registro</button>
+<button id="shareBtn" class="alt">💬 Enviar no WhatsApp — grupo Segurança Condomínio</button>
+<p class="small">Ao compartilhar, escolha o grupo <b>Segurança Condomínio</b> no seu WhatsApp normal.</p></section>
+
+<section class="card"><h2>Histórico</h2><div id="history"></div><button id="clearBtn" class="dark">Apagar histórico deste celular</button></section>
+</main><footer>Vanderlei Apps • Exclusividade</footer>
+<script>
+let stream,currentFile=null,currentUrl='',recorder,chunks=[],raf;
+const $=id=>document.getElementById(id);
+function nowTxt(d=new Date()){return d.toLocaleString('pt-BR')}
+function tick(){$('clock').textContent=new Date().toLocaleTimeString('pt-BR');let h=JSON.parse(localStorage.getItem('ronda')||'[]');let last=[...h].reverse().find(x=>x.type==='Chegada'||x.type==='Ronda');if(last){let n=new Date(last.iso);n.setHours(n.getHours()+1);let diff=n-new Date();$('next').textContent=diff>0?('Próxima ronda às '+n.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})):'⚠️ Hora da ronda!';} }
+setInterval(tick,1000);tick();
+let deferred;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e});
+$('install').onclick=async()=>{if(deferred){deferred.prompt();await deferred.userChoice}else alert('Toque nos três pontos do navegador e escolha Instalar aplicativo / Adicionar à tela inicial.')};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+$('cameraBtn').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:true});$('cam').srcObject=stream;$('cam').style.display='block'}catch(e){alert('Permita a câmera para tirar foto e vídeo.')}};
+function stamp(ctx,w,h){let t=nowTxt()+' • '+$('type').value+' • Vanderlei';ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(0,h-70,w,70);ctx.fillStyle='#f5c542';ctx.font='bold '+Math.max(22,w/28)+'px Arial';ctx.fillText(t,18,h-25)}
+$('photoBtn').onclick=()=>{let v=$('cam');if(!stream)return alert('Abra a câmera primeiro.');let c=document.createElement('canvas');c.width=v.videoWidth||1280;c.height=v.videoHeight||720;let x=c.getContext('2d');x.drawImage(v,0,0,c.width,c.height);stamp(x,c.width,c.height);c.toBlob(b=>{currentFile=new File([b],'ronda-'+Date.now()+'.jpg',{type:'image/jpeg'});currentUrl=URL.createObjectURL(b);$('preview').innerHTML='<img class="preview" src="'+currentUrl+'">'},'image/jpeg',.92)};
+$('videoBtn').onclick=()=>{let v=$('cam');if(!stream)return alert('Abra a câmera primeiro.');let c=document.createElement('canvas');c.width=v.videoWidth||1280;c.height=v.videoHeight||720;let x=c.getContext('2d');function draw(){x.drawImage(v,0,0,c.width,c.height);stamp(x,c.width,c.height);raf=requestAnimationFrame(draw)}draw();let cs=c.captureStream(30);stream.getAudioTracks().forEach(t=>cs.addTrack(t));chunks=[];recorder=new MediaRecorder(cs);recorder.ondataavailable=e=>chunks.push(e.data);recorder.onstop=()=>{cancelAnimationFrame(raf);let b=new Blob(chunks,{type:recorder.mimeType||'video/webm'});currentFile=new File([b],'ronda-'+Date.now()+'.webm',{type:b.type});currentUrl=URL.createObjectURL(b);$('preview').innerHTML='<video class="preview" controls src="'+currentUrl+'"></video>';$('stopBtn').style.display='none'};recorder.start();$('stopBtn').style.display='block'};
+$('stopBtn').onclick=()=>recorder&&recorder.stop();
+function render(){let h=JSON.parse(localStorage.getItem('ronda')||'[]');$('history').innerHTML=h.length?h.slice().reverse().map(x=>'<div class="item"><b>'+x.type+'</b> — '+x.when+'<br>'+(x.note||'')+'</div>').join(''):'<p>Nenhum registro ainda.</p>';tick()}
+$('saveBtn').onclick=()=>{let h=JSON.parse(localStorage.getItem('ronda')||'[]');h.push({type:$('type').value,note:$('note').value,when:nowTxt(),iso:new Date().toISOString(),media:currentFile?currentFile.name:''});localStorage.setItem('ronda',JSON.stringify(h));render();alert('Registro salvo.')};
+$('shareBtn').onclick=async()=>{let text=$('type').value+' — '+nowTxt()+'\n'+($('note').value||'Ronda no condomínio.')+'\nVigilante Vanderlei';try{if(currentFile&&navigator.canShare&&navigator.canShare({files:[currentFile]})){await navigator.share({files:[currentFile],text,title:'Ronda Vigilante Vanderlei'})}else if(navigator.share){await navigator.share({text,title:'Ronda Vigilante Vanderlei'})}else location.href='https://wa.me/?text='+encodeURIComponent(text)}catch(e){}};
+$('clearBtn').onclick=()=>{if(confirm('Apagar histórico?')){localStorage.removeItem('ronda');render()}};render();
+</script></body></html>
