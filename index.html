@@ -4,7 +4,20 @@
 <header><h1>🛡️ Ronda Vigilante Vanderlei</h1><p class="sub">Exclusividade Vanderlei Apps • Versão Premium</p></header>
 <main>
 <section class="card"><div class="clock" id="clock">--:--:--</div><div class="next" id="next">Próxima ronda: registre a chegada</div>
-<button id="install" class="alt">📲 Instalar aplicativo</button></section>
+<button id="install" class="alt">📲 Instalar aplicativo</button>
+<h2 style="text-align:center">🔊 Escolha o som da ronda</h2>
+<p class="small" style="text-align:center">Toque num som para ouvir e escolher. Fica salvo. Aumente o volume do celular.</p>
+<div class="row">
+<button class="soundChoice dark" data-sound="sons/1-sirene.mp3" data-name="Sirene">🚨 1 Sirene</button>
+<button class="soundChoice dark" data-sound="sons/2-bip-bip.mp3" data-name="Bip bip">🔔 2 Bip bip</button>
+<button class="soundChoice dark" data-sound="sons/3-apito.mp3" data-name="Apito">📣 3 Apito</button>
+<button class="soundChoice dark" data-sound="sons/4-grilo.mp3" data-name="Grilo">🦗 4 Grilo</button>
+</div>
+<button class="soundChoice dark" data-sound="sons/5-voz-hora-da-ronda.mp3" data-name="Voz hora da ronda">🗣️ 5 Voz: Hora da ronda!</button>
+<button id="soundBtn" style="background:#ff3b30;color:#fff;font-size:24px;padding:22px">🔊 TESTAR SOM ALTO</button>
+<button id="stopSoundBtn" class="dark" style="display:none">🔇 Parar alarme</button>
+<p class="small" id="soundStatus">Som escolhido: Bip bip. Na hora da ronda toca alto, repete e vibra até parar ou salvar a ronda.</p>
+<audio id="alarmAudio" preload="auto"></audio></section>
 
 <section class="card"><h2>Registro do turno</h2>
 <label>Tipo</label><select id="type"><option>Chegada</option><option>Ronda</option><option>Ocorrência</option><option>Saída</option></select>
@@ -23,8 +36,19 @@
 <script>
 let stream,currentFile=null,currentUrl='',recorder,chunks=[],raf;
 const $=id=>document.getElementById(id);
+let alarmTimer=null,alarmOn=false;
+function chosenSound(){return localStorage.getItem('rondaSom')||'sons/2-bip-bip.mp3'}
+function chosenName(){return localStorage.getItem('rondaSomNome')||'Bip bip'}
+function markSound(){document.querySelectorAll('.soundChoice').forEach(b=>{let on=b.dataset.sound===chosenSound();b.style.background=on?'#f5c542':'#1b3a73';b.style.color=on?'#07142e':'#fff'});$('soundStatus').textContent='Som escolhido: '+chosenName()+'. Na hora da ronda toca alto, repete e vibra até parar ou salvar a ronda.'}
+function playSound(loop){let a=$('alarmAudio');a.src=chosenSound();a.volume=1;a.loop=!!loop;a.currentTime=0;let p=a.play();if(p)p.catch(()=>{$('soundStatus').textContent='Toque de novo no som e aumente o volume do celular.'});if(navigator.vibrate)navigator.vibrate([400,150,400,150,700])}
+function stopAlarm(){alarmOn=false;clearInterval(alarmTimer);let a=$('alarmAudio');a.pause();a.loop=false;if(navigator.vibrate)navigator.vibrate(0);$('stopSoundBtn').style.display='none'}
+function startAlarm(){if(alarmOn)return;alarmOn=true;$('stopSoundBtn').style.display='block';playSound(true);alarmTimer=setInterval(()=>{if(navigator.vibrate)navigator.vibrate([400,150,400])},4000)}
+document.querySelectorAll('.soundChoice').forEach(b=>b.onclick=()=>{localStorage.setItem('rondaSom',b.dataset.sound);localStorage.setItem('rondaSomNome',b.dataset.name);markSound();stopAlarm();playSound(false)});
+$('soundBtn').onclick=()=>{stopAlarm();playSound(false)};
+$('stopSoundBtn').onclick=stopAlarm;
+markSound();
 function nowTxt(d=new Date()){return d.toLocaleString('pt-BR')}
-function tick(){$('clock').textContent=new Date().toLocaleTimeString('pt-BR');let h=JSON.parse(localStorage.getItem('ronda')||'[]');let last=[...h].reverse().find(x=>x.type==='Chegada'||x.type==='Ronda');if(last){let n=new Date(last.iso);n.setHours(n.getHours()+1);let diff=n-new Date();$('next').textContent=diff>0?('Próxima ronda às '+n.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})):'⚠️ Hora da ronda!';} }
+function tick(){$('clock').textContent=new Date().toLocaleTimeString('pt-BR');let h=JSON.parse(localStorage.getItem('ronda')||'[]');let last=[...h].reverse().find(x=>x.type==='Chegada'||x.type==='Ronda');if(last){let n=new Date(last.iso);n.setHours(n.getHours()+1);let diff=n-new Date();$('next').textContent=diff>0?('Próxima ronda às '+n.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})):'⚠️ Hora da ronda!';if(diff<=0)startAlarm();else if(alarmOn)stopAlarm();} }
 setInterval(tick,1000);tick();
 let deferred;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e});
 $('install').onclick=async()=>{if(deferred){deferred.prompt();await deferred.userChoice}else alert('Toque nos três pontos do navegador e escolha Instalar aplicativo / Adicionar à tela inicial.')};
@@ -35,7 +59,7 @@ $('photoBtn').onclick=()=>{let v=$('cam');if(!stream)return alert('Abra a câmer
 $('videoBtn').onclick=()=>{let v=$('cam');if(!stream)return alert('Abra a câmera primeiro.');let c=document.createElement('canvas');c.width=v.videoWidth||1280;c.height=v.videoHeight||720;let x=c.getContext('2d');function draw(){x.drawImage(v,0,0,c.width,c.height);stamp(x,c.width,c.height);raf=requestAnimationFrame(draw)}draw();let cs=c.captureStream(30);stream.getAudioTracks().forEach(t=>cs.addTrack(t));chunks=[];recorder=new MediaRecorder(cs);recorder.ondataavailable=e=>chunks.push(e.data);recorder.onstop=()=>{cancelAnimationFrame(raf);let b=new Blob(chunks,{type:recorder.mimeType||'video/webm'});currentFile=new File([b],'ronda-'+Date.now()+'.webm',{type:b.type});currentUrl=URL.createObjectURL(b);$('preview').innerHTML='<video class="preview" controls src="'+currentUrl+'"></video>';$('stopBtn').style.display='none'};recorder.start();$('stopBtn').style.display='block'};
 $('stopBtn').onclick=()=>recorder&&recorder.stop();
 function render(){let h=JSON.parse(localStorage.getItem('ronda')||'[]');$('history').innerHTML=h.length?h.slice().reverse().map(x=>'<div class="item"><b>'+x.type+'</b> — '+x.when+'<br>'+(x.note||'')+'</div>').join(''):'<p>Nenhum registro ainda.</p>';tick()}
-$('saveBtn').onclick=()=>{let h=JSON.parse(localStorage.getItem('ronda')||'[]');h.push({type:$('type').value,note:$('note').value,when:nowTxt(),iso:new Date().toISOString(),media:currentFile?currentFile.name:''});localStorage.setItem('ronda',JSON.stringify(h));render();alert('Registro salvo.')};
+$('saveBtn').onclick=()=>{let h=JSON.parse(localStorage.getItem('ronda')||'[]');h.push({type:$('type').value,note:$('note').value,when:nowTxt(),iso:new Date().toISOString(),media:currentFile?currentFile.name:''});localStorage.setItem('ronda',JSON.stringify(h));stopAlarm();render();alert('Registro salvo.')};
 $('shareBtn').onclick=async()=>{let text=$('type').value+' — '+nowTxt()+'\n'+($('note').value||'Ronda no condomínio.')+'\nVigilante Vanderlei';try{if(currentFile&&navigator.canShare&&navigator.canShare({files:[currentFile]})){await navigator.share({files:[currentFile],text,title:'Ronda Vigilante Vanderlei'})}else if(navigator.share){await navigator.share({text,title:'Ronda Vigilante Vanderlei'})}else location.href='https://wa.me/?text='+encodeURIComponent(text)}catch(e){}};
 $('clearBtn').onclick=()=>{if(confirm('Apagar histórico?')){localStorage.removeItem('ronda');render()}};render();
 </script></body></html>
