@@ -16,7 +16,7 @@
 <button class="soundChoice dark" data-sound="sons/5-voz-hora-da-ronda.mp3" data-name="Voz hora da ronda">🗣️ 5 Voz: Hora da ronda!</button>
 <button id="soundBtn" style="background:#ff3b30;color:#fff;font-size:24px;padding:22px">🔊 TESTAR SOM ALTO</button>
 <button id="stopSoundBtn" class="dark" style="display:none">🔇 Parar alarme</button>
-<p class="small" id="soundStatus">Som escolhido: Bip bip. Na hora da ronda toca alto, repete e vibra até parar ou salvar a ronda.</p>
+<p class="small" id="soundStatus">Som escolhido: Voz hora da ronda. Na hora da ronda toca alto, repete e vibra até parar ou salvar a ronda.</p>
 <audio id="alarmAudio" preload="auto"></audio></section>
 
 <section class="card"><h2>Registro do turno</h2>
@@ -37,8 +37,9 @@
 let stream,currentFile=null,currentUrl='',recorder,chunks=[],raf;
 const $=id=>document.getElementById(id);
 let alarmTimer=null,alarmOn=false;
-function chosenSound(){return localStorage.getItem('rondaSom')||'sons/2-bip-bip.mp3'}
-function chosenName(){return localStorage.getItem('rondaSomNome')||'Bip bip'}
+if(localStorage.getItem('rondaSomPadrao')!=='v4-voz'){localStorage.setItem('rondaSom','sons/5-voz-hora-da-ronda.mp3');localStorage.setItem('rondaSomNome','Voz hora da ronda');localStorage.setItem('rondaSomPadrao','v4-voz')}
+function chosenSound(){return localStorage.getItem('rondaSom')||'sons/5-voz-hora-da-ronda.mp3'}
+function chosenName(){return localStorage.getItem('rondaSomNome')||'Voz hora da ronda'}
 function markSound(){document.querySelectorAll('.soundChoice').forEach(b=>{let on=b.dataset.sound===chosenSound();b.style.background=on?'#f5c542':'#1b3a73';b.style.color=on?'#07142e':'#fff'});$('soundStatus').textContent='Som escolhido: '+chosenName()+'. Na hora da ronda toca alto, repete e vibra até parar ou salvar a ronda.'}
 function playSound(loop){let a=$('alarmAudio');a.src=chosenSound();a.volume=1;a.loop=!!loop;a.currentTime=0;let p=a.play();if(p)p.catch(()=>{$('soundStatus').textContent='Toque de novo no som e aumente o volume do celular.'});if(navigator.vibrate)navigator.vibrate([400,150,400,150,700])}
 function stopAlarm(){alarmOn=false;clearInterval(alarmTimer);let a=$('alarmAudio');a.pause();a.loop=false;if(navigator.vibrate)navigator.vibrate(0);$('stopSoundBtn').style.display='none'}
